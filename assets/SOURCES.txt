@@ -1,0 +1,22 @@
+beethoven-symphony5-1.mid
+  Beethoven, Symphony No. 5, first movement.
+  Mutopia Project, Mutopia-2017/11/05-941.
+  Public-domain score MIDI: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=941
+
+haydn-surprise-andante.mp3
+  Haydn, Symphony No. 94 ("Surprise"), second movement (Andante).
+  1929 recording by Serge Koussevitzky and the Boston Symphony Orchestra.
+  Internet Archive item marked public domain:
+  https://archive.org/details/Haydn_Symphony_No_94_Surprise
+  Excerpted from the 64 kbps MP3 at 369.7-771.2 seconds, then faded and
+  re-encoded as mono 64 kbps MP3.
+
+chopin-revolutionary.mid
+  Chopin, Etude Op. 10 No. 12 ("Revolutionary").
+  Mutopia Project, Mutopia-2018/05/15-743.
+  Public-domain score MIDI: https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=743
+
+crowd-yay.mp3
+  Crowd.Yay.Applause.25ppl.Short.wav by jessepash, Freesound sound 139972.
+  CC0 1.0; MP3 preview: https://cdn.freesound.org/previews/139/139972_968325-hq.mp3
+  Original: https://freesound.org/people/jessepash/sounds/139972/

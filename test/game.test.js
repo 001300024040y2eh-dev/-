@@ -50,6 +50,75 @@ test("a game deals 54 cards evenly", () => {
   assert.deepEqual(game.hands.map((hand) => hand.length), [14, 14, 13, 13]);
 });
 
+test("a game supports 3-player and 5-player rooms", () => {
+  const threePlayerGame = new DaifugoGame({
+    random: () => 0.42,
+    playerCount: 3
+  });
+  const fivePlayerGame = new DaifugoGame({
+    random: () => 0.42,
+    playerCount: 5
+  });
+
+  assert.equal(threePlayerGame.hands.length, 3);
+  assert.deepEqual(threePlayerGame.hands.map((hand) => hand.length), [18, 18, 18]);
+  assert.equal(fivePlayerGame.hands.length, 5);
+  assert.deepEqual(fivePlayerGame.hands.map((hand) => hand.length), [11, 11, 11, 11, 10]);
+  assert.throws(
+    () => new DaifugoGame({ playerCount: 6 }),
+    /playerCount/
+  );
+});
+
+test("continuing exchanges the weakest card but keeps the spade three when another three is held", () => {
+  const game = new DaifugoGame({ random: () => 0.42 });
+  const grandThree = { id: "♠-3", suit: "♠", rank: "3", value: 3 };
+  const grandOtherThree = { id: "♥-3", suit: "♥", rank: "3", value: 3 };
+  const poorTwo = { id: "♥-2", suit: "♥", rank: "2", value: 15 };
+  const poorJoker = { id: "joker-1", joker: true };
+  game.hands = [
+    [{ id: "other-0", value: 4 }],
+    [
+      grandThree,
+      grandOtherThree,
+      { id: "grand-5", suit: "♠", rank: "5", value: 5 },
+      { id: "grand-6", suit: "♠", rank: "6", value: 6 }
+    ],
+    [{ id: "other-2", value: 7 }],
+    [
+      poorJoker,
+      poorTwo,
+      { id: "poor-10", suit: "♠", rank: "10", value: 10 }
+    ]
+  ];
+
+  assert.equal(game.exchangeGrandAndPoorCards(1, 3), true);
+  assert.equal(game.hands[1].some((card) => card.id === poorTwo.id), true);
+  assert.equal(game.hands[1].some((card) => card.id === grandThree.id), true);
+  assert.equal(game.hands[1].some((card) => card.id === grandOtherThree.id), false);
+  assert.equal(game.hands[3].some((card) => card.id === grandOtherThree.id), true);
+  assert.equal(game.hands[3].some((card) => card.id === grandThree.id), false);
+  assert.equal(game.hands[3].some((card) => card.id === poorTwo.id), false);
+  assert.equal(game.hands[3].some((card) => card.id === poorJoker.id), true);
+  assert.equal(game.currentPlayer, 1);
+  assert.equal(game.leadPlayer, 1);
+});
+
+test("the player holding the three of spades leads", () => {
+  const game = new DaifugoGame({ random: () => 0.42 });
+  const holder = game.hands.findIndex((hand) =>
+    hand.some((card) => card.id === "♠-3")
+  );
+
+  assert.notEqual(holder, -1);
+  assert.equal(game.currentPlayer, holder);
+  assert.equal(game.leadPlayer, holder);
+  assert.equal(
+    game.canPlay(holder, game.hands[holder].find((card) => card.id === "♠-3")),
+    true
+  );
+});
+
 test("joker beats normal cards but cannot beat a 3", () => {
   const joker = { joker: true, id: "joker-1" };
   const three = { value: 3 };
@@ -111,6 +180,39 @@ test("four matching cards toggle persistent revolution and AI can play them", ()
   assert.equal(aiCards.length, 4);
   assert.equal(game.play(3, aiCards), true);
   assert.equal(game.revolutionActive, true);
+});
+
+test("a stronger revolution can be played over a table that has not cleared", () => {
+  const game = new DaifugoGame({ random: () => 0.42 });
+  const revolution = ["♠", "♥", "♦", "♣"].map((suit) => ({
+    id: `${suit}-9`,
+    suit,
+    value: 9,
+    rank: "9"
+  }));
+  const eight = { id: "table-8", value: 8 };
+  game.hands = [
+    [...revolution, { id: "keep-0", value: 3 }],
+    [{ id: "keep-1", value: 4 }],
+    [{ id: "keep-2", value: 5 }],
+    [{ id: "keep-3", value: 6 }]
+  ];
+  game.currentPlayer = 0;
+  game.tableCard = eight;
+  game.tableCards = [eight];
+
+  assert.equal(game.canPlay(0, revolution), true);
+  assert.equal(game.play(0, revolution), true);
+  assert.equal(game.revolutionActive, true);
+  assert.deepEqual(game.tableCards, revolution);
+
+  const strongerTable = { id: "table-10", value: 10 };
+  game.currentPlayer = 0;
+  game.revolutionActive = false;
+  game.hands[0] = [...revolution, { id: "keep-0", value: 3 }];
+  game.tableCard = strongerTable;
+  game.tableCards = [strongerTable];
+  assert.equal(game.canPlay(0, revolution), false);
 });
 
 test("a joker completes a revolution set and AI uses it as a wildcard", () => {
@@ -338,6 +440,29 @@ test("5 skip ignores players who are already out", () => {
   assert.equal(game.currentPlayer, 3);
 });
 
+test("a skipped player counts toward clearing the table after two other passes", () => {
+  const game = new DaifugoGame({ random: () => 0.42 });
+  const five = { id: "♠-5", value: 5 };
+  game.hands = [
+    [five, { id: "♠-8", value: 8 }],
+    [{ id: "♥-6", value: 6 }],
+    [{ id: "♦-7", value: 7 }],
+    [{ id: "♣-9", value: 9 }]
+  ];
+  game.currentPlayer = 0;
+
+  assert.equal(game.play(0, five), true);
+  assert.equal(game.currentPlayer, 2);
+  assert.equal(game.consecutivePasses, 1);
+  assert.equal(game.pass(2), true);
+  assert.equal(game.tableCard.value, 5);
+  assert.equal(game.pass(3), true);
+
+  assert.equal(game.tableCard, null);
+  assert.equal(game.currentPlayer, 0);
+  assert.equal(game.consecutivePasses, 0);
+});
+
 test("playing a 3 after a joker cuts the table immediately", () => {
   const game = new DaifugoGame({ random: () => 0.42 });
   const joker = { joker: true, id: "joker-1" };
@@ -420,6 +545,95 @@ test("11 back reverses strength, disables jokers, and ends on 8", () => {
   assert.equal(game.currentPlayer, 2);
   assert.equal(game.elevenBackActive, false);
   assert.equal(game.canPlay(2, secondJoker), true);
+});
+
+test("11 back during revolution restores normal strength until the table clears", () => {
+  const game = new DaifugoGame({ random: () => 0.42 });
+  const jack = { id: "♠-J", value: 11 };
+  const three = { id: "♠-3", value: 3 };
+  const two = { id: "♠-2", value: 15 };
+  const joker = { id: "joker-1", joker: true };
+  game.hands = [
+    [jack, three],
+    [two, joker, { id: "♥-4", value: 4 }],
+    [{ id: "♦-6", value: 6 }],
+    [{ id: "♣-7", value: 7 }]
+  ];
+  game.currentPlayer = 0;
+  game.tableCard = { id: "♦-2", value: 15 };
+  game.revolutionActive = true;
+
+  assert.equal(game.play(0, jack), true);
+  assert.equal(game.elevenBackActive, true);
+  assert.equal(game.canPlay(1, two), true);
+  assert.equal(game.canPlay(1, joker), true);
+
+  game.pass(1);
+  game.pass(2);
+  game.pass(3);
+  assert.equal(game.elevenBackActive, false);
+  assert.equal(game.revolutionActive, true);
+  assert.equal(game.currentPlayer, 0);
+
+  game.tableCard = { id: "♦-10", value: 10 };
+  game.tableCards = [game.tableCard];
+  assert.equal(game.canPlay(0, three), true);
+});
+
+test("a 2 immediately cuts the table during revolution and 11 back", () => {
+  const game = new DaifugoGame({ random: () => 0.42 });
+  const two = { id: "♠-2", value: 15 };
+  game.hands = [
+    [two, { id: "♠-4", value: 4 }],
+    [{ id: "♥-6", value: 6 }],
+    [{ id: "♦-7", value: 7 }],
+    [{ id: "♣-9", value: 9 }]
+  ];
+  game.currentPlayer = 0;
+  game.leadPlayer = 3;
+  game.tableCard = { id: "♦-A", value: 14 };
+  game.tableCards = [game.tableCard];
+  game.elevenBackActive = true;
+  game.revolutionActive = true;
+
+  assert.equal(game.play(0, two), true);
+  assert.equal(game.tableCard, null);
+  assert.deepEqual(game.tableCards, []);
+  assert.equal(game.currentPlayer, 0);
+  assert.equal(game.elevenBackActive, false);
+  assert.equal(game.revolutionActive, true);
+});
+
+test("revolution cuts when the strongest remaining card is played", () => {
+  const game = new DaifugoGame({ random: () => 0.42 });
+  const four = { id: "♠-4", value: 4 };
+  game.hands = [
+    [four, { id: "♠-9", value: 9 }],
+    [{ id: "♥-6", value: 6 }],
+    [{ id: "♦-7", value: 7 }],
+    [{ id: "♣-8", value: 8 }]
+  ];
+  game.currentPlayer = 0;
+  game.tableCard = { id: "♦-5", value: 5 };
+  game.revolutionActive = true;
+
+  assert.equal(game.play(0, four), true);
+  assert.equal(game.tableCard, null);
+  assert.equal(game.currentPlayer, 0);
+  assert.equal(game.revolutionActive, true);
+});
+
+test("joker is blocked during 11 back unless revolution is active", () => {
+  const game = new DaifugoGame({ random: () => 0.42 });
+  const joker = { id: "joker-1", joker: true };
+  game.hands = [[joker, { id: "♠-3", value: 3 }], [], [], []];
+  game.currentPlayer = 0;
+  game.tableCard = { id: "♠-7", value: 7 };
+  game.elevenBackActive = true;
+
+  assert.equal(game.canPlay(0, joker), false);
+  game.revolutionActive = true;
+  assert.equal(game.canPlay(0, joker), true);
 });
 
 test("passing out a table clears 11 back", () => {
@@ -525,6 +739,7 @@ test("play requires an exact turn and a stronger card", () => {
 
 test("passing advances to the next player", () => {
   const game = new DaifugoGame({ random: () => 0.42 });
+  game.currentPlayer = 0;
   assert.equal(game.pass(0), true);
   assert.equal(game.currentPlayer, 1);
   assert.equal(game.passedPlayers.has(0), true);
@@ -532,6 +747,8 @@ test("passing advances to the next player", () => {
 
 test("everyone passing ends the round and starts it with the last card player", () => {
   const game = new DaifugoGame({ random: () => 0.42 });
+  game.currentPlayer = 0;
+  game.leadPlayer = 0;
   const card = game.hands[0][0];
 
   game.play(0, card);

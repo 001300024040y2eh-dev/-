@@ -3,51 +3,68 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>大富豪 AI対戦</title>
+    <title>大富豪 オンライン対戦</title>
     <link rel="stylesheet" href="./styles.css">
   </head>
   <body>
     <main class="game">
+      <div id="celebration-overlay" class="celebration-overlay" aria-live="assertive" hidden>
+        <div class="party-popper party-popper-left" aria-hidden="true"></div>
+        <div class="celebration-message" aria-hidden="true">おめでとう！</div>
+        <div class="party-popper party-popper-right" aria-hidden="true"></div>
+      </div>
       <header>
-        <h1>大富豪 AI対戦</h1>
-        <button id="restart-button" type="button">新しいゲーム</button>
+        <h1>大富豪 オンライン対戦</h1>
       </header>
 
-      <section id="status" class="status" aria-live="polite"></section>
-
-      <section class="opponents" aria-label="対戦相手">
-        <article class="opponent" data-player="1">
-          <h2>AI 1</h2>
-          <span class="turn-indicator" hidden>手番</span>
-          <span class="card-count"></span>
-          <span class="pass-indicator" aria-live="polite" hidden>[パス]</span>
-        </article>
-        <article class="opponent" data-player="2">
-          <h2>AI 2</h2>
-          <span class="turn-indicator" hidden>手番</span>
-          <span class="card-count"></span>
-          <span class="pass-indicator" aria-live="polite" hidden>[パス]</span>
-        </article>
-        <article class="opponent" data-player="3">
-          <h2>AI 3</h2>
-          <span class="turn-indicator" hidden>手番</span>
-          <span class="card-count"></span>
-          <span class="pass-indicator" aria-live="polite" hidden>[パス]</span>
-        </article>
+      <section id="lobby-panel" class="lobby-panel">
+        <div class="lobby-card">
+          <h2>プレイヤー情報</h2>
+          <label>名前
+            <input id="player-name-input" maxlength="16" autocomplete="name" placeholder="例: たろう">
+          </label>
+          <label>プレイ人数
+            <select id="player-count-select">
+              <option value="3">3人</option>
+              <option value="4" selected>4人</option>
+              <option value="5">5人</option>
+            </select>
+          </label>
+          <button id="create-room-button" type="button">ルームを作成</button>
+          <button id="resume-room-button" type="button" hidden></button>
+          <div class="join-room">
+            <label>ルームID（プレイヤーIDではありません）<input id="room-id-input" maxlength="6" autocomplete="off" placeholder="例: A1B2C3"></label>
+            <button id="join-room-button" type="button">参加</button>
+          </div>
+          <p id="lobby-status" class="status-text"></p>
+        </div>
       </section>
 
-      <section class="table" aria-label="場札">
-        <div id="table-card" class="table-card"></div>
-      </section>
-
-      <section class="player" aria-label="プレイヤーの手札">
-        <h2>あなた</h2>
-        <span id="human-turn-indicator" class="turn-indicator" hidden>あなたの番</span>
-        <div id="hand" class="hand"></div>
-        <button id="revolution-button" type="button">革命を選択</button>
-        <button id="play-revolution-button" type="button" disabled>革命を出す</button>
-        <button id="pass-button" type="button">パス</button>
-        <button id="skip-action-button" type="button" hidden>渡さない</button>
+      <section id="game-panel" hidden>
+        <section id="room-share" class="room-share" aria-label="ルーム共有">
+          <span>ルームID</span>
+          <strong id="room-id-display"></strong>
+          <button id="copy-room-id-button" type="button">コピー</button>
+        </section>
+        <section id="status" class="status" aria-live="polite"></section>
+        <div class="rematch-actions">
+          <button id="continue-game-button" type="button" hidden>続いてプレイする</button>
+          <button id="new-game-button" type="button" hidden>新しくプレイする</button>
+        </div>
+        <section id="opponents" class="opponents" aria-label="対戦相手"></section>
+        <section class="table" aria-label="場札">
+          <div id="table-card" class="table-card"></div>
+          <div id="discard-notice" class="discard-notice" aria-live="polite" hidden></div>
+        </section>
+        <section class="player" aria-label="プレイヤーの手札">
+          <h2 id="self-name">あなた</h2>
+          <span id="human-turn-indicator" class="turn-indicator" hidden>あなたの番</span>
+          <div id="hand" class="hand"></div>
+          <button id="revolution-button" type="button" hidden>革命を選択</button>
+          <button id="play-revolution-button" type="button" hidden disabled>革命を出す</button>
+          <button id="pass-button" type="button">パス</button>
+          <button id="skip-action-button" type="button" hidden>渡さない</button>
+        </section>
       </section>
     </main>
 

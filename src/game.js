@@ -81,9 +81,13 @@ function getRevolutionRank(cards) {
 }
 
 export class DaifugoGame {
-  constructor({ random = Math.random } = {}) {
+  constructor({ random = Math.random, playerCount = 4 } = {}) {
+    if (!Number.isInteger(playerCount) || playerCount < 3 || playerCount > 5) {
+      throw new RangeError("playerCount must be between 3 and 5");
+    }
     this.random = random;
-    this.hands = [[], [], [], []];
+    this.playerCount = playerCount;
+    this.hands = Array.from({ length: playerCount }, () => []);
     this.currentPlayer = 0;
     this.leadPlayer = 0;
     this.tableCard = null;
@@ -102,13 +106,18 @@ export class DaifugoGame {
   deal() {
     const deck = shuffle(createDeck(), this.random);
     for (let index = 0; index < deck.length; index += 1) {
-      this.hands[index % 4].push(deck[index]);
+      this.hands[index % this.playerCount].push(deck[index]);
     }
     this.hands = this.hands.map(sortHand);
+    const startingPlayer = this.hands.findIndex((hand) =>
+      hand.some((card) => card.id === "♠-3")
+    );
+    this.currentPlayer = startingPlayer;
+    this.leadPlayer = startingPlayer;
   }
 
   get activePlayers() {
-    return [0, 1, 2, 3].filter((player) =>
+    return Array.from({ length: this.playerCount }, (_, player) => player).filter((player) =>
       this.hands[player].length > 0
     );
   }
@@ -135,7 +144,7 @@ export class DaifugoGame {
     const tableCount = this.tableCard === null
       ? cards.length
       : this.tableCards.length || 1;
-    if (tableCount !== cards.length) {
+    if (!revolutionPlay && tableCount !== cards.length) {
       return false;
     }
     if (cards.length === 1 && cards[0].joker) {
@@ -144,10 +153,17 @@ export class DaifugoGame {
       );
       if (nonJokers.length === 0) return false;
     }
+    if (
+      this.elevenBackActive &&
+      !this.revolutionActive &&
+      cards.some((playedCard) => playedCard.joker)
+    ) {
+      return false;
+    }
     return compareCards(
       revolutionPlay ? { value: revolutionRank } : cards[0],
       this.tableCard,
-      this.elevenBackActive || this.revolutionActive,
+      this.elevenBackActive !== this.revolutionActive,
       this.revolutionActive
     );
   }
@@ -185,6 +201,51 @@ export class DaifugoGame {
       this.hands[player]?.some((handCard) => handCard.id === card.id) &&
       this.hands[player].length > 1 &&
       this.getGiftRecipient(player, card) !== null;
+  }
+
+  exchangeGrandAndPoorCards(grandPlayer, poorPlayer) {
+    if (
+      !Number.isInteger(grandPlayer) ||
+      !Number.isInteger(poorPlayer) ||
+      grandPlayer < 0 ||
+      grandPlayer >= this.playerCount ||
+      poorPlayer < 0 ||
+      poorPlayer >= this.playerCount ||
+      grandPlayer === poorPlayer
+    ) {
+      return false;
+    }
+
+    const grandHand = this.hands[grandPlayer];
+    const poorHand = this.hands[poorPlayer];
+    const hasOtherThree = grandHand.some((card) =>
+      !card.joker && card.value === 3 && card.id !== "♠-3"
+    );
+    const grandCard = sortHand(
+      hasOtherThree
+        ? grandHand.filter((card) => card.id !== "♠-3")
+        : grandHand
+    )[0];
+    const poorCard = sortHand(poorHand.filter((card) => !card.joker)).at(-1);
+    if (!grandCard || !poorCard) return false;
+
+    const nextGrandHand = sortHand(
+      grandHand.filter((card) => card.id !== grandCard.id).concat(poorCard)
+    );
+    const nextPoorHand = sortHand(
+      poorHand.filter((card) => card.id !== poorCard.id).concat(grandCard)
+    );
+    const startingPlayer = this.hands.findIndex((hand, player) =>
+      (player === grandPlayer ? nextGrandHand : player === poorPlayer ? nextPoorHand : hand)
+        .some((card) => card.id === "♠-3")
+    );
+    if (startingPlayer < 0) return false;
+
+    this.hands[grandPlayer] = nextGrandHand;
+    this.hands[poorPlayer] = nextPoorHand;
+    this.currentPlayer = startingPlayer;
+    this.leadPlayer = startingPlayer;
+    return true;
   }
 
   canDiscardWithTen(player, playedCard) {
@@ -262,10 +323,24 @@ export class DaifugoGame {
     if (playedCard.value === 11) this.elevenBackActive = true;
     if (cards.length === 4) this.revolutionActive = !this.revolutionActive;
 
+    const reversed = this.elevenBackActive !== this.revolutionActive;
+    const hasStrongerCard = cards.length === 1 &&
+      this.hands.some((hand) => hand.some((remainingCard) =>
+        compareCards(
+          remainingCard,
+          playedCard,
+          reversed,
+          this.revolutionActive
+        )
+      ));
     const cutsTable = cards.length === 1 && (
       playedCard.value === 8 ||
+      (playedCard.value === 15 &&
+        wasElevenBackActive &&
+        wasRevolutionActive) ||
       (playedCard.value === 3 &&
-        (wasJokerOnTable || wasElevenBackActive || wasRevolutionActive))
+        (wasJokerOnTable || wasElevenBackActive || wasRevolutionActive)) ||
+      !hasStrongerCard
     );
     if (cutsTable) {
       this.tableCard = null;
@@ -295,6 +370,7 @@ export class DaifugoGame {
       : null;
     if (skippedPlayer !== null) {
       this.skippedPlayer = skippedPlayer;
+      this.consecutivePasses = 1;
       this.moveToNextPlayer();
     }
     this.moveToNextPlayer();
@@ -324,8 +400,8 @@ export class DaifugoGame {
   }
 
   moveToNextPlayer() {
-    for (let offset = 1; offset <= 4; offset += 1) {
-      const next = (this.currentPlayer + offset) % 4;
+    for (let offset = 1; offset <= this.playerCount; offset += 1) {
+      const next = (this.currentPlayer + offset) % this.playerCount;
       if (this.hands[next].length > 0) {
         this.currentPlayer = next;
         return;
@@ -361,7 +437,7 @@ export class DaifugoGame {
     const handSize = this.hands[player].length;
     const preserveFrom = handSize >= 9 ? 13 : handSize >= 5 ? 15 : Infinity;
     const preserveThrough = handSize >= 9 ? 5 : handSize >= 5 ? 3 : -Infinity;
-    const reversed = this.elevenBackActive || this.revolutionActive;
+    const reversed = this.elevenBackActive !== this.revolutionActive;
     const economical = reversed
       ? playable.filter((card) => card.value > preserveThrough)
       : playable.filter((card) =>

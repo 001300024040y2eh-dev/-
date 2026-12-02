@@ -1,0 +1,8 @@
+services:
+  - type: web
+    name: daifugo-online
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm run serve
+    healthCheckPath: /
