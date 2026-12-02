@@ -7,6 +7,9 @@ import {
 } from "./sound.js";
 import { createPlayerId } from "./player-id.js";
 
+const API_BASE_URL = window.location.hostname === "001300024040y2eh-dev.github.io"
+  ? "https://daifugo-online-001300024040y2eh-dev.onrender.com"
+  : "";
 const lobbyPanel = document.querySelector("#lobby-panel");
 const gamePanel = document.querySelector("#game-panel");
 const lobbyStatus = document.querySelector("#lobby-status");
@@ -53,7 +56,7 @@ let visibleGiftKey = "";
 
 async function api(path, options = {}) {
   const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
-  const response = await fetch(path, { ...options, headers });
+  const response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers });
   const body = await response.json();
   if (!response.ok) throw new Error(body.error || "通信エラー");
   return body;

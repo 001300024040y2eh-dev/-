@@ -6,6 +6,7 @@ import { DaifugoGame } from "./src/game.js";
 
 const PORT = Number(process.env.PORT || 4173);
 const ROOT = process.cwd();
+const GITHUB_PAGES_ORIGIN = "https://001300024040y2eh-dev.github.io";
 const rooms = new Map();
 let giftSequence = 0;
 
@@ -23,6 +24,7 @@ const mimeTypes = {
 function sendJson(response, status, data) {
   response.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8",
+    "Access-Control-Allow-Origin": GITHUB_PAGES_ORIGIN,
     "Cache-Control": "no-store"
   });
   response.end(JSON.stringify(data));
@@ -321,6 +323,16 @@ async function handleApi(request, response, url) {
 async function handleRequest(request, response) {
   const url = new URL(request.url, `http://${request.headers.host || "localhost"}`);
   try {
+    if (request.method === "OPTIONS" && url.pathname.startsWith("/api/")) {
+      response.writeHead(204, {
+        "Access-Control-Allow-Origin": GITHUB_PAGES_ORIGIN,
+        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type",
+        "Access-Control-Max-Age": "86400"
+      });
+      response.end();
+      return;
+    }
     if (url.pathname.startsWith("/api/")) {
       await handleApi(request, response, url);
       return;
