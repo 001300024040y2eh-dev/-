@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: daifugo-online
+    name: daifugo-online-001300024040y2eh-dev
     runtime: node
     plan: free
     buildCommand: npm install
